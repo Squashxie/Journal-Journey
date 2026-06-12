@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Lumen — Your Journal</title>
+<style>
+  /* ---------- THEME VARIABLES (customizable per account) ---------- */
+  :root{
+    --bg: #1c1033;
+    --bg2: #3a1c6e;
+    --accent: #ff7eb3;
+    --accent2: #7afcff;
+    --text: #ffffff;
+    --muted: rgba(255,255,255,.6);
+    --card: rgba(255,255,255,.10);
+    --card-strong: rgba(255,255,255,.18);
+    --radius: 22px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --cols: 4;
+    --iconsize: 64px;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0;}
+  body{
+    font-family:var(--font);
+    color:var(--text);
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    background-attachment:fixed;
+    overflow-x:hidden;
+    min-height:100vh;
+    transition:background .5s;
+  }
+  button{font-family:inherit; cursor:pointer; border:none; color:inherit;}
+  input,textarea,select{font-family:inherit;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:8px;}
+
+  .hidden{display:none !important;}
+
+  /* ---------- BUTTONS ---------- */
+  .btn{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#10121f; font-weight:700; padding:13px 22px;
+    border-radius:14px; font-size:15px; transition:transform .1s, filter .2s;
+  }
+  .btn:active{transform:scale(.96);}
+  .btn.ghost{background:var(--card); color:var(--text); font-weight:600;}
+  .btn.sm{padding:8px 14px; font-size:13px; border-radius:10px;}
+  .btn.danger{background:linear-gradient(135deg,#ff5e7e,#ff9a5e);}
+
+  /* ---------- AUTH ---------- */
+  #auth{
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .auth-card{
+    width:100%; max-width:380px;
+    background:var(--card); backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.15);
+    border-radius:28px; padding:34px 28px; text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+  }
+  .logo{font-size:46px; margin-bottom:6px;}
+  .auth-card h1{margin:0 0 4px; font-size:27px; letter-spacing:.5px;}
+  .auth-card p.sub{margin:0 0 22px; color:var(--muted); font-size:14px;}
+  .field{
+    width:100%; padding:14px 16px; margin:8px 0;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18);
+    border-radius:14px; color:var(--text); font-size:15px; outline:none;
+  }
+  .field::placeholder{color:rgba(255,255,255,.45);}
+  .field:focus{border-color:var(--accent);}
+  .auth-card .btn{width:100%; margin-top:12px;}
+  .swap{margin-top:18px; font-size:13px; color:var(--muted);}
+  .swap a{color:var(--accent2); cursor:pointer; font-weight:600;}
+  .err{color:#ff9aa9; font-size:13px; min-height:18px; margin-top:6px;}
+  .acct-list{display:flex; flex-direction:column; gap:8px; margin-bottom:16px;}
+  .acct-pill{display:flex; align-items:center; gap:10px; justify-content:space-between;
+    background:rgba(255,255,255,.08); padding:10px 14px; border-radius:12px;}
+  .acct-pill span{font-weight:600;}
+  .acct-pill button{font-size:12px; color:var(--muted); background:none;}
+
+  /* ---------- HOME SCREEN ---------- */
+  #home{min-height:100vh; padding:0 0 110px;}
+  .statusbar{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:18px 24px 6px; font-size:14px; color:var(--muted);
+  }
+  .statusbar .right{display:flex; gap:14px; align-items:center;}
+  .statusbar .icon-btn{font-size:20px; background:none; opacity:.85;}
+  .greeting{padding:6px 26px 18px;}
+  .greeting h2{margin:0; font-size:30px; font-weight:800; letter-spacing:.3px;}
+  .greeting .date{color:var(--muted); font-size:14px; margin-top:2px;}
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(var(--cols),1fr);
+    gap:22px 10px; padding:14px 22px;
+  }
+  .app-icon{
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    text-align:center; position:relative; user-select:none; cursor:pointer;
+    transition:transform .12s;
+  }
+  .app-icon:active{transform:scale(.9);}
+  .app-icon .tile{
+    width:var(--iconsize); height:var(--iconsize);
+    border-radius:22px; display:flex; align-items:center; justify-content:center;
+    font-size:30px; box-shadow:0 8px 20px rgba(0,0,0,.30);
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+  }
+  .app-icon .label{font-size:12.5px; font-weight:600; max-width:84px; line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .app-icon .badge{
+    position:absolute; top:-6px; right:8px; background:#ff4d6d; color:#fff;
+    min-width:20px; height:20px; border-radius:10px; font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; padding:0 5px;
+  }
+  /* jiggle / edit mode */
+  .grid.editing .app-icon{animation:jiggle .35s infinite;}
+  .grid.editing .app-icon:nth-child(even){animation-delay:.1s;}
+  @keyframes jiggle{
+    0%{transform:rotate(-1.6deg);}
+    50%{transform:rotate(1.6deg);}
+    100%{transform:rotate(-1.6deg);}
+  }
+  .app-icon .del{
+    position:absolute; top:-8px; left:4px; width:22px; height:22px; border-radius:50%;
+    background:#2a2a35; color:#fff; font-size:15px; line-height:20px; text-align:center;
+    display:none; z-index:3; border:1px solid rgba(255,255,255,.3);
+  }
+  .grid.editing .app-icon .del{display:block;}
+  .app-icon .gear{
+    position:absolute; bottom:24px; right:2px; width:22px; height:22px; border-radius:50%;
+    background:#2a2a35; color:#fff; font-size:12px; line-height:22px; text-align:center;
+    display:none; z-index:3; border:1px solid rgba(255,255,255,.3);
+  }
+  .grid.editing .app-icon .gear{display:block;}
+  .app-icon.dragging{opacity:.4;}
+  .app-icon.dragover .tile{outline:2px dashed var(--accent2); outline-offset:3px;}
+
+  .dock{
+    position:fixed; bottom:0; left:0; right:0; padding:14px 22px calc(14px + env(safe-area-inset-bottom));
+    display:flex; gap:14px; justify-content:center; align-items:center;
+    background:linear-gradient(transparent, rgba(0,0,0,.25));
+  }
+  .dock .btn{flex:0 0 auto;}
+  .edit-banner{
+    position:fixed; top:0; left:0; right:0; text-align:center; padding:12px;
+    background:rgba(0,0,0,.45); backdrop-filter:blur(8px); z-index:40; font-size:14px;
+    display:flex; justify-content:center; gap:14px; align-items:center;
+  }
+
+  /* ---------- FULLSCREEN APP VIEW ---------- */
+  .screen{
+    position:fixed; inset:0; z-index:50; overflow-y:auto;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    animation:slideup .28s ease;
+    padding-bottom:40px;
+  }
+  @keyframes slideup{from{transform:translateY(30px);opacity:0;}to{transform:none;opacity:1;}}
+  .screen-head{
+    position:sticky; top:0; z-index:5; backdrop-filter:blur(14px);
+    background:rgba(0,0,0,.18);
+    display:flex; align-items:center; gap:12px; padding:16px 18px;
+    border-bottom:1px solid rgba(255,255,255,.10);
+  }
+  .screen-head .back{font-size:24px; background:none; padding:4px 8px;}
+  .screen-head h2{margin:0; font-size:20px; flex:1;}
+  .screen-body{padding:18px;}
+  .card{
+    background:var(--card); border:1px solid rgba(255,255,255,.12);
+    border-radius:var(--radius); padding:16px; margin-bottom:14px;
+  }
+  .muted{color:var(--muted);}
+  textarea.big{
+    width:100%; min-height:240px; resize:vertical; padding:16px;
+    background:var(--card); border:1px solid rgba(255,255,255,.12);
+    border-radius:var(--radius); color:var(--text); font-size:16px; line-height:1.6; outline:none;
+  }
+  .row{display:flex; gap:10px; align-items:center;}
+  .row.wrap{flex-wrap:wrap;}
+  .spacer{flex:1;}
+
+  /* habits */
+  .habit{display:flex; align-items:center; gap:12px; padding:14px 16px;
+    background:var(--card); border-radius:18px; margin-bottom:12px;}
+  .habit .check{
+    width:36px; height:36px; border-radius:50%; border:2px solid var(--accent);
+    display:flex; align-items:center; justify-content:center; font-size:18px; flex:0 0 auto;
+    background:transparent; transition:.15s;
+  }
+  .habit .check.done{background:var(--accent); color:#10121f; border-color:var(--accent);}
+  .habit .info{flex:1; min-width:0;}
+  .habit .info .name{font-weight:700;}
+  .habit .info .streak{font-size:12.5px; color:var(--muted);}
+  .week{display:flex; gap:5px; margin-top:6px;}
+  .week .d{width:15px; height:15px; border-radius:4px; background:rgba(255,255,255,.14);}
+  .week .d.on{background:var(--accent2);}
+  .habit .x{background:none; color:var(--muted); font-size:18px;}
+
+  /* braindump */
+  .dump-note{background:var(--card); border-radius:16px; padding:14px 16px; margin-bottom:10px;
+    display:flex; gap:10px; align-items:flex-start;}
+  .dump-note .t{flex:1; white-space:pre-wrap; word-break:break-word;}
+  .dump-note .meta{font-size:11px; color:var(--muted); margin-top:6px;}
+  .dump-note .x{background:none; color:var(--muted); font-size:18px;}
+
+  /* journal */
+  .entry{background:var(--card); border-radius:16px; padding:14px 16px; margin-bottom:10px; cursor:pointer;}
+  .entry .e-date{font-size:12px; color:var(--accent2); font-weight:700;}
+  .entry .e-title{font-weight:700; margin:3px 0;}
+  .entry .e-prev{color:var(--muted); font-size:13px; max-height:40px; overflow:hidden;}
+  .mood-row{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 14px;}
+  .mood{font-size:24px; padding:6px; border-radius:12px; background:var(--card); transition:.15s;}
+  .mood.sel{background:var(--accent); transform:scale(1.1);}
+
+  /* brain map */
+  #mapWrap{position:relative; width:100%; height:74vh; overflow:hidden; border-radius:var(--radius);
+    background:var(--card); border:1px solid rgba(255,255,255,.12); touch-action:none;}
+  #mapSvg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+  .node{
+    position:absolute; padding:12px 16px; border-radius:16px; max-width:160px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#10121f;
+    font-weight:700; font-size:14px; box-shadow:0 8px 20px rgba(0,0,0,.3);
+    cursor:grab; user-select:none; text-align:center; word-break:break-word;
+  }
+  .node.connecting{outline:3px solid #fff;}
+
+  /* blank custom space */
+  #blankWrap{position:relative; width:100%; min-height:74vh; border-radius:var(--radius);
+    background:var(--card); border:1px solid rgba(255,255,255,.12); overflow:hidden; touch-action:none;}
+  .block{position:absolute; min-width:120px; max-width:240px; padding:12px 14px; border-radius:14px;
+    background:rgba(255,255,255,.92); color:#1a1a2e; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.25);
+    cursor:grab;}
+  .block textarea{width:100%; border:none; background:transparent; resize:none; outline:none;
+    color:inherit; font-size:14px; line-height:1.4; min-height:40px;}
+  .block .bx{position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%;
+    background:#ff4d6d; color:#fff; font-size:14px; line-height:22px; text-align:center;}
+
+  /* ---------- MODAL / SHEET ---------- */
+  .sheet-bg{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.5);
+    display:flex; align-items:flex-end; justify-content:center; animation:fade .2s;}
+  @keyframes fade{from{opacity:0;}to{opacity:1;}}
+  .sheet{width:100%; max-width:520px; background:linear-gradient(160deg,var(--bg2),var(--bg));
+    border:1px solid rgba(255,255,255,.15); border-radius:26px 26px 0 0;
+    padding:24px 22px calc(28px + env(safe-area-inset-bottom)); animation:slideup .28s;}
+  .sheet h3{margin:2px 0 16px; font-size:20px;}
+  .sheet label{display:block; font-size:13px; color:var(--muted); margin:14px 0 6px;}
+  .swatches{display:flex; gap:10px; flex-wrap:wrap;}
+  .sw{width:38px; height:38px; border-radius:12px; cursor:pointer; border:2px solid transparent;}
+  .sw.sel{border-color:#fff;}
+  .emoji-pick{display:flex; gap:8px; flex-wrap:wrap; max-height:140px; overflow-y:auto;}
+  .emoji-pick span{font-size:24px; padding:6px; border-radius:10px; cursor:pointer;}
+  .emoji-pick span.sel{background:var(--accent);}
+  .font-opt{padding:10px 14px; border-radius:12px; background:var(--card); margin-bottom:8px; cursor:pointer;}
+  .font-opt.sel{outline:2px solid var(--accent);}
+  .toast{position:fixed; bottom:90px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,.8); padding:10px 20px; border-radius:20px; z-index:200; font-size:14px;
+    animation:fade .2s;}
+  .empty{text-align:center; color:var(--muted); padding:40px 20px;}
+  .empty .e-emoji{font-size:46px; display:block; margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH ============ -->
+<div id="auth">
+  <div class="auth-card">
+    <div class="logo">🌙</div>
+    <h1>Lumen</h1>
+    <p class="sub">your private journaling space</p>
+
+    <div id="acctListWrap" class="hidden">
+      <div class="acct-list" id="acctList"></div>
+      <div class="swap"><a id="toNew">+ Create a new account</a></div>
+    </div>
+
+    <div id="loginForm" class="hidden">
+      <input class="field" id="loginUser" placeholder="username" autocomplete="off">
+      <input class="field" id="loginPass" type="password" placeholder="password">
+      <div class="err" id="loginErr"></div>
+      <button class="btn" id="loginBtn">Unlock</button>
+      <div class="swap"><a id="backToList">← back</a></div>
+    </div>
+
+    <div id="signupForm" class="hidden">
+      <input class="field" id="suUser" placeholder="choose a username" autocomplete="off">
+      <input class="field" id="suPass" type="password" placeholder="choose a password">
+      <input class="field" id="suPass2" type="password" placeholder="confirm password">
+      <div class="err" id="suErr"></div>
+      <button class="btn" id="suBtn">Create account</button>
+      <div class="swap"><a id="toLogin">I already have an account</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ HOME ============ -->
+<div id="home" class="hidden">
+  <div class="edit-banner hidden" id="editBanner">
+    <span>Tap ✕ to delete · ⚙ to customize · drag to move</span>
+    <button class="btn sm" id="doneEdit">Done</button>
+  </div>
+  <div class="statusbar">
+    <span id="clock">—</span>
+    <div class="right">
+      <button class="icon-btn" id="addAppBtn" title="Add space">➕</button>
+      <button class="icon-btn" id="themeBtn" title="Customize theme">🎨</button>
+      <button class="icon-btn" id="logoutBtn" title="Lock">🔒</button>
+    </div>
+  </div>
+  <div class="greeting">
+    <h2 id="hello">Hello</h2>
+    <div class="date" id="todayDate"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div id="toastHost"></div>
+<div id="modalHost"></div>
+
+<script>
+/* =====================================================================
+   LUMEN — single-file private journaling app
+   Data persists in localStorage. Each account is sandboxed.
+   ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const el = (t,c)=>{const e=document.createElement(t); if(c) e.className=c; return e;};
+const LS = {
+  get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)) ?? d;}catch(e){return d;}},
+  set:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
+  del:k=>localStorage.removeItem(k)
+};
+const uid = ()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+
+/* ---------- crypto: hash passwords ---------- */
+async function hash(pw, salt){
+  const data = new TextEncoder().encode(pw + '::' + salt);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ---------- account registry ---------- */
+const ACCTS = 'lumen_accounts';      // [{user, salt, hash, created}]
+let current = null;                  // username
+const DKEY = u => 'lumen_data_' + u; // per-account data blob
+
+function getAccounts(){ return LS.get(ACCTS, []); }
+function saveAccounts(a){ LS.set(ACCTS, a); }
+
+/* ---------- default per-account data ---------- */
+function defaultData(){
+  return {
+    theme: {
+      bg:'#1c1033', bg2:'#3a1c6e', accent:'#ff7eb3', accent2:'#7afcff',
+      font:"-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      cols:4, iconsize:64
+    },
+    apps: [
+      {id:uid(), type:'habits',   name:'Habits',    emoji:'✅', c1:'#ff9a5e', c2:'#ff5e7e'},
+      {id:uid(), type:'braindump',name:'Braindump', emoji:'🧠', c1:'#7afcff', c2:'#5e8bff'},
+      {id:uid(), type:'journal',  name:'Journal',   emoji:'📔', c1:'#ff7eb3', c2:'#b16cff'},
+      {id:uid(), type:'brainmap', name:'Brain Map', emoji:'🕸️', c1:'#5effa0', c2:'#5effe0'},
+      {id:uid(), type:'blank',    name:'Canvas',    emoji:'⬜', c1:'#ffd35e', c2:'#ff9a5e'},
+    ],
+    habits: [],   // {id,name,emoji,history:{'YYYY-MM-DD':true}}
+    dumps: [],    // {id,text,ts}
+    journal: [],  // {id,title,body,mood,ts}
+    map: {nodes:[], edges:[]}, // nodes {id,text,x,y}; edges [aId,bId]
+    blanks: {},   // per blank-app-id -> [{id,text,x,y}]
+    custom: {}    // per custom app id -> notes text
+  };
+}
+
+let DATA = null;
+function loadData(){ DATA = LS.get(DKEY(current), null) || defaultData(); }
+function save(){ LS.set(DKEY(current), DATA); }
+
+/* ---------- theme application ---------- */
+function applyTheme(){
+  const t = DATA.theme, r = document.documentElement.style;
+  r.setProperty('--bg', t.bg);
+  r.setProperty('--bg2', t.bg2);
+  r.setProperty('--accent', t.accent);
+  r.setProperty('--accent2', t.accent2);
+  r.setProperty('--font', t.font);
+  r.setProperty('--cols', t.cols);
+  r.setProperty('--iconsize', t.iconsize+'px');
+}
+
+/* ===================================================================
+   AUTH UI
+   =================================================================== */
+function showAuthState(){
+  const accts = getAccounts();
+  $('#acctListWrap').classList.toggle('hidden', accts.length===0);
+  $('#loginForm').classList.add('hidden');
+  $('#signupForm').classList.toggle('hidden', accts.length!==0);
+  if(accts.length){
+    const list = $('#acctList'); list.innerHTML='';
+    accts.forEach(a=>{
+      const p = el('div','acct-pill');
+      p.innerHTML = `<span>👤 ${escapeHtml(a.user)}</span>`;
+      const open = el('button'); open.textContent='unlock →';
+      open.onclick = ()=>openLogin(a.user);
+      p.appendChild(open);
+      list.appendChild(p);
+    });
+  }
+}
+function openLogin(user){
+  $('#acctListWrap').classList.add('hidden');
+  $('#signupForm').classList.add('hidden');
+  $('#loginForm').classList.remove('hidden');
+  $('#loginUser').value = user||'';
+  $('#loginPass').value=''; $('#loginErr').textContent='';
+  $('#loginPass').focus();
+}
+$('#toNew').onclick = ()=>{ $('#acctListWrap').classList.add('hidden'); $('#signupForm').classList.remove('hidden'); };
+$('#toLogin').onclick = ()=>{ $('#signupForm').classList.add('hidden'); showAuthState(); };
+$('#backToList').onclick = ()=>{ $('#loginForm').classList.add('hidden'); showAuthState(); };
+
+$('#suBtn').onclick = async ()=>{
+  const u=$('#suUser').value.trim(), p=$('#suPass').value, p2=$('#suPass2').value;
+  const e=$('#suErr'); e.textContent='';
+  if(u.length<2) return e.textContent='Username too short.';
+  if(getAccounts().some(a=>a.user.toLowerCase()===u.toLowerCase())) return e.textContent='That username is taken.';
+  if(p.length<4) return e.textContent='Password needs 4+ characters.';
+  if(p!==p2) return e.textContent='Passwords don\'t match.';
+  const salt = uid();
+  const h = await hash(p, salt);
+  const accts = getAccounts();
+  accts.push({user:u, salt, hash:h, created:Date.now()});
+  saveAccounts(accts);
+  current=u; loadData(); save(); enterHome();
+};
+
+$('#loginBtn').onclick = doLogin;
+$('#loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+async function doLogin(){
+  const u=$('#loginUser').value.trim(), p=$('#loginPass').value;
+  const e=$('#loginErr'); e.textContent='';
+  const acct = getAccounts().find(a=>a.user.toLowerCase()===u.toLowerCase());
+  if(!acct) return e.textContent='No such account.';
+  const h = await hash(p, acct.salt);
+  if(h!==acct.hash) return e.textContent='Wrong password.';
+  current=acct.user; loadData(); enterHome();
+}
+
+function escapeHtml(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* ===================================================================
+   HOME SCREEN
+   =================================================================== */
+function enterHome(){
+  $('#auth').classList.add('hidden');
+  $('#home').classList.remove('hidden');
+  applyTheme();
+  renderHome();
+  startClock();
+}
+function startClock(){
+  const upd=()=>{
+    const now=new Date();
+    $('#clock').textContent = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    const h=now.getHours();
+    const g = h<5?'Still up?':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+    $('#hello').textContent = `${g}, ${current} 👋`;
+    $('#todayDate').textContent = now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
+  };
+  upd(); if(window._clk) clearInterval(window._clk); window._clk=setInterval(upd,15000);
+}
+
+let editing=false;
+function renderHome(){
+  const g=$('#grid'); g.innerHTML='';
+  g.classList.toggle('editing', editing);
+  $('#editBanner').classList.toggle('hidden', !editing);
+  DATA.apps.forEach((app,idx)=>{
+    const it=el('div','app-icon');
+    it.dataset.id=app.id; it.draggable=true;
+    const badge = appBadge(app);
+    it.innerHTML = `
+      <button class="del" title="Delete">✕</button>
+      <button class="gear" title="Customize">⚙</button>
+      <div class="tile" style="background:linear-gradient(135deg,${app.c1},${app.c2})">${app.emoji}</div>
+      ${badge?`<div class="badge">${badge}</div>`:''}
+      <div class="label">${escapeHtml(app.name)}</div>`;
+    it.querySelector('.tile').style.background = `linear-gradient(135deg,${app.c1},${app.c2})`;
+    it.onclick=(e)=>{
+      if(editing) return;
+      openApp(app);
+    };
+    it.querySelector('.del').onclick=(e)=>{e.stopPropagation(); deleteApp(app);};
+    it.querySelector('.gear').onclick=(e)=>{e.stopPropagation(); editAppSheet(app);};
+    // drag reorder
+    it.addEventListener('dragstart',e=>{it.classList.add('dragging'); e.dataTransfer.setData('id',app.id);});
+    it.addEventListener('dragend',()=>{it.classList.remove('dragging'); document.querySelectorAll('.app-icon').forEach(x=>x.classList.remove('dragover'));});
+    it.addEventListener('dragover',e=>{e.preventDefault(); it.classList.add('dragover');});
+    it.addEventListener('dragleave',()=>it.classList.remove('dragover'));
+    it.addEventListener('drop',e=>{
+      e.preventDefault();
+      const fromId=e.dataTransfer.getData('id');
+      reorder(fromId, app.id);
+    });
+    // long-press to enter edit mode (touch + mouse)
+    let lp;
+    const start=()=>{lp=setTimeout(()=>{editing=true; renderHome();},550);};
+    const cancel=()=>clearTimeout(lp);
+    it.addEventListener('touchstart',start,{passive:true});
+    it.addEventListener('touchend',cancel); it.addEventListener('touchmove',cancel);
+    it.addEventListener('mousedown',start); it.addEventListener('mouseup',cancel); it.addEventListener('mouseleave',cancel);
+    g.appendChild(it);
+  });
+}
+function appBadge(app){
+  if(app.type==='habits'){
+    const today=dkey(new Date());
+    const due=DATA.habits.filter(h=>!h.history?.[today]).length;
+    return due||'';
+  }
+  if(app.type==='braindump') return DATA.dumps.length||'';
+  return '';
+}
+function reorder(fromId,toId){
+  if(fromId===toId) return;
+  const a=DATA.apps;
+  const fi=a.findIndex(x=>x.id===fromId), ti=a.findIndex(x=>x.id===toId);
+  const [m]=a.splice(fi,1); a.splice(ti,0,m);
+  save(); renderHome();
+}
+function deleteApp(app){
+  confirmSheet(`Delete “${app.name}”?`, 'This removes the space and its contents.', ()=>{
+    DATA.apps=DATA.apps.filter(x=>x.id!==app.id);
+    if(app.type==='blank') delete DATA.blanks[app.id];
+    if(app.type==='custom') delete DATA.custom[app.id];
+    save(); renderHome();
+  });
+}
+$('#doneEdit').onclick=()=>{editing=false; renderHome();};
+$('#logoutBtn').onclick=()=>{ current=null; DATA=null; $('#home').classList.add('hidden'); $('#auth').classList.remove('hidden'); showAuthState(); };
+$('#addAppBtn').onclick=addAppSheet;
+$('#themeBtn').onclick=themeSheet;
+
+/* ===================================================================
+   APP CUSTOMIZE / ADD SHEETS
+   =================================================================== */
+const PALETTE=['#ff7eb3','#7afcff','#ff9a5e','#ff5e7e','#5effa0','#ffd35e','#b16cff','#5e8bff','#5effe0','#ff6cf0','#9affab','#ffffff'];
+const EMOJIS=['✅','🧠','📔','🕸️','⬜','📝','💭','🎯','🌱','⭐','🔥','💧','🏃','📚','🎨','🧘','🌙','☀️','💪','🍀','📌','💡','❤️','🎵','✨','🗂️','📊','🌈','🪄','🦋'];
+
+function appEditUI(app, onSave){
+  let name=app.name, emoji=app.emoji, c1=app.c1, c2=app.c2;
+  const body=el('div');
+  body.innerHTML=`
+    <label>Name</label>
+    <input class="field" id="ae_name" value="${escapeHtml(name)}">
+    <label>Icon</label>
+    <div class="emoji-pick" id="ae_emoji"></div>
+    <label>Color (top)</label>
+    <div class="swatches" id="ae_c1"></div>
+    <label>Color (bottom)</label>
+    <div class="swatches" id="ae_c2"></div>`;
+  setTimeout(()=>{
+    const ep=body.querySelector('#ae_emoji');
+    EMOJIS.forEach(e=>{const s=el('span'); s.textContent=e; if(e===emoji)s.classList.add('sel');
+      s.onclick=()=>{emoji=e; ep.querySelectorAll('span').forEach(x=>x.classList.remove('sel')); s.classList.add('sel');}; ep.appendChild(s);});
+    const mk=(host,cur,set)=>{PALETTE.forEach(col=>{const w=el('div','sw'); w.style.background=col; if(col===cur)w.classList.add('sel');
+      w.onclick=()=>{set(col); host.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel')); w.classList.add('sel');}; host.appendChild(w);});};
+    mk(body.querySelector('#ae_c1'), c1, v=>c1=v);
+    mk(body.querySelector('#ae_c2'), c2, v=>c2=v);
+  },0);
+  return {body, collect:()=>({name:body.querySelector('#ae_name').value.trim()||'Untitled', emoji, c1, c2})};
+}
+
+function editAppSheet(app){
+  const {body,collect}=appEditUI(app);
+  openSheet('Customize space', body, [
+    {label:'Save', cls:'btn', fn:()=>{Object.assign(app, collect()); save(); renderHome();}}
+  ]);
+}
+
+function addAppSheet(){
+  const types=[
+    {type:'habits',name:'Habit Tracker',emoji:'✅',c1:'#ff9a5e',c2:'#ff5e7e'},
+    {type:'braindump',name:'Braindump',emoji:'🧠',c1:'#7afcff',c2:'#5e8bff'},
+    {type:'journal',name:'Journal',emoji:'📔',c1:'#ff7eb3',c2:'#b16cff'},
+    {type:'brainmap',name:'Brain Map',emoji:'🕸️',c1:'#5effa0',c2:'#5effe0'},
+    {type:'blank',name:'Canvas',emoji:'⬜',c1:'#ffd35e',c2:'#ff9a5e'},
+    {type:'custom',name:'Notes',emoji:'📝',c1:'#b16cff',c2:'#7afcff'},
+  ];
+  const body=el('div');
+  body.innerHTML='<p class="muted" style="margin-top:0">Pick a kind of space to add. You can rename and recolor it after.</p>';
+  const grid=el('div'); grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;';
+  types.forEach(t=>{
+    const b=el('button','btn ghost'); b.style.cssText='display:flex;flex-direction:column;gap:6px;padding:16px;height:auto;';
+    b.innerHTML=`<span style="font-size:26px">${t.emoji}</span><span>${t.name}</span>`;
+    b.onclick=()=>{
+      DATA.apps.push({id:uid(), ...t});
+      save(); closeSheet(); renderHome(); toast('Space added ✨');
+    };
+    grid.appendChild(b);
+  });
+  body.appendChild(grid);
+  openSheet('Add a space', body, []);
+}
+
+function themeSheet(){
+  const t=DATA.theme;
+  let bg=t.bg,bg2=t.bg2,acc=t.accent,acc2=t.accent2,font=t.font,cols=t.cols,isz=t.iconsize;
+  const FONTS=[
+    {label:'System (clean)', val:"-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"},
+    {label:'Georgia (serif)', val:"Georgia, 'Times New Roman', serif"},
+    {label:'Rounded', val:"'Trebuchet MS', 'Segoe UI', sans-serif"},
+    {label:'Monospace', val:"'Courier New', monospace"},
+    {label:'Palatino', val:"'Palatino Linotype', 'Book Antiqua', serif"},
+  ];
+  const body=el('div');
+  body.innerHTML=`
+    <label>Background — top</label><div class="swatches" id="t_bg"></div>
+    <label>Background — bottom</label><div class="swatches" id="t_bg2"></div>
+    <label>Accent</label><div class="swatches" id="t_acc"></div>
+    <label>Accent 2</label><div class="swatches" id="t_acc2"></div>
+    <label>Font</label><div id="t_font"></div>
+    <label>Icons per row: <b id="t_colsv">${cols}</b></label>
+    <input type="range" min="3" max="6" value="${cols}" id="t_cols" style="width:100%">
+    <label>Icon size: <b id="t_iszv">${isz}px</b></label>
+    <input type="range" min="52" max="84" value="${isz}" id="t_isz" style="width:100%">`;
+  const BGP=['#1c1033','#0f2027','#2b1055','#1a1a2e','#3a1c1c','#102a1a','#222','#fdeff9','#e3f6ff','#fff5e6'];
+  setTimeout(()=>{
+    const mk=(id,cur,set,pal)=>{const host=body.querySelector(id); pal.forEach(c=>{const w=el('div','sw');w.style.background=c;if(c===cur)w.classList.add('sel');
+      w.onclick=()=>{set(c);host.querySelectorAll('.sw').forEach(x=>x.classList.remove('sel'));w.classList.add('sel');liveTheme();};host.appendChild(w);});};
+    mk('#t_bg',bg,v=>bg=v,BGP); mk('#t_bg2',bg2,v=>bg2=v,BGP.slice().reverse());
+    mk('#t_acc',acc,v=>acc=v,PALETTE); mk('#t_acc2',acc2,v=>acc2=v,PALETTE);
+    const fh=body.querySelector('#t_font');
+    FONTS.forEach(f=>{const o=el('div','font-opt');o.style.fontFamily=f.val;o.textContent=f.label;if(f.val===font)o.classList.add('sel');
+      o.onclick=()=>{font=f.val;fh.querySelectorAll('.font-opt').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');liveTheme();};fh.appendChild(o);});
+    const cr=body.querySelector('#t_cols'); cr.oninput=()=>{cols=+cr.value;body.querySelector('#t_colsv').textContent=cols;liveTheme();};
+    const ir=body.querySelector('#t_isz'); ir.oninput=()=>{isz=+ir.value;body.querySelector('#t_iszv').textContent=isz+'px';liveTheme();};
+  },0);
+  function liveTheme(){
+    const r=document.documentElement.style;
+    r.setProperty('--bg',bg);r.setProperty('--bg2',bg2);r.setProperty('--accent',acc);
+    r.setProperty('--accent2',acc2);r.setProperty('--font',font);r.setProperty('--cols',cols);r.setProperty('--iconsize',isz+'px');
+  }
+  openSheet('Customize theme', body, [
+    {label:'Cancel', cls:'btn ghost', fn:()=>{applyTheme();}},
+    {label:'Save', cls:'btn', fn:()=>{Object.assign(DATA.theme,{bg,bg2,accent:acc,accent2:acc2,font,cols,iconsize:isz});save();applyTheme();toast('Theme saved 🎨');}}
+  ]);
+}
+
+/* ===================================================================
+   SHEET / MODAL primitives
+   =================================================================== */
+function openSheet(title, bodyEl, buttons){
+  closeSheet();
+  const bg=el('div','sheet-bg');
+  const sh=el('div','sheet');
+  const h=el('h3'); h.textContent=title; sh.appendChild(h);
+  sh.appendChild(bodyEl);
+  if(buttons && buttons.length){
+    const row=el('div','row'); row.style.marginTop='20px';
+    buttons.forEach(b=>{const btn=el('button',b.cls);btn.textContent=b.label;btn.style.flex='1';
+      btn.onclick=()=>{const keep=b.fn&&b.fn(); if(!keep) closeSheet();}; row.appendChild(btn);});
+    sh.appendChild(row);
+  }
+  bg.appendChild(sh);
+  bg.onclick=e=>{if(e.target===bg) closeSheet();};
+  $('#modalHost').appendChild(bg);
+}
+function closeSheet(){ $('#modalHost').innerHTML=''; }
+function confirmSheet(title,msg,onYes){
+  const b=el('div'); b.innerHTML=`<p class="muted" style="margin-top:0">${escapeHtml(msg)}</p>`;
+  openSheet(title,b,[
+    {label:'Cancel',cls:'btn ghost',fn:()=>{}},
+    {label:'Delete',cls:'btn danger',fn:()=>{onYes();}}
+  ]);
+}
+function toast(msg){
+  const t=el('div','toast'); t.textContent=msg; $('#toastHost').appendChild(t);
+  setTimeout(()=>t.remove(),1600);
+}
+
+/* ===================================================================
+   FULLSCREEN APPS
+   =================================================================== */
+function dkey(d){return d.toISOString().slice(0,10);}
+function openScreen(title){
+  const s=el('div','screen');
+  s.innerHTML=`<div class="screen-head"><button class="back">‹</button><h2>${escapeHtml(title)}</h2></div><div class="screen-body"></div>`;
+  s.querySelector('.back').onclick=()=>s.remove();
+  document.body.appendChild(s);
+  return s.querySelector('.screen-body');
+}
+function openApp(app){
+  if(app.type==='habits') return openHabits(app);
+  if(app.type==='braindump') return openDump(app);
+  if(app.type==='journal') return openJournal(app);
+  if(app.type==='brainmap') return openMap(app);
+  if(app.type==='blank') return openBlank(app);
+  if(app.type==='custom') return openCustom(app);
+}
+
+/* ---------- HABITS ---------- */
+function openHabits(app){
+  const b=openScreen(app.name);
+  function render(){
+    b.innerHTML='';
+    const add=el('div','row'); add.style.marginBottom='16px';
+    add.innerHTML=`<input class="field" id="h_new" placeholder="New habit (e.g. Drink water)" style="margin:0"><button class="btn" id="h_add">Add</button>`;
+    b.appendChild(add);
+    add.querySelector('#h_add').onclick=()=>{
+      const v=add.querySelector('#h_new').value.trim(); if(!v)return;
+      DATA.habits.push({id:uid(),name:v,emoji:'🌟',history:{}}); save(); render();
+    };
+    add.querySelector('#h_new').addEventListener('keydown',e=>{if(e.key==='Enter')add.querySelector('#h_add').click();});
+    if(!DATA.habits.length){
+      b.insertAdjacentHTML('beforeend','<div class="empty"><span class="e-emoji">🎯</span>No habits yet.<br>Add one above to start a streak.</div>');
+      return;
+    }
+    const today=dkey(new Date());
+    DATA.habits.forEach(h=>{
+      const done=!!h.history[today];
+      const streak=calcStreak(h);
+      const row=el('div','habit');
+      row.innerHTML=`
+        <button class="check ${done?'done':''}">${done?'✓':''}</button>
+        <div class="info">
+          <div class="name">${escapeHtml(h.name)}</div>
+          <div class="streak">🔥 ${streak} day streak · ${weekDots(h)}</div>
+        </div>
+        <button class="x">🗑</button>`;
+      row.querySelector('.check').onclick=()=>{
+        if(h.history[today]) delete h.history[today]; else h.history[today]=true;
+        save(); render(); renderHome();
+      };
+      row.querySelector('.x').onclick=()=>confirmSheet('Delete habit?',`“${h.name}” and its history.`,()=>{DATA.habits=DATA.habits.filter(x=>x.id!==h.id);save();render();renderHome();});
+      b.appendChild(row);
+    });
+  }
+  function calcStreak(h){let n=0;let d=new Date();while(h.history[dkey(d)]){n++;d.setDate(d.getDate()-1);}return n;}
+  function weekDots(h){let out='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);out+=h.history[dkey(d)]?'●':'○';}return out;}
+  render();
+}
+
+/* ---------- BRAINDUMP ---------- */
+function openDump(app){
+  const b=openScreen(app.name);
+  function render(){
+    b.innerHTML='';
+    const box=el('div'); box.innerHTML=`
+      <textarea class="big" id="d_in" placeholder="Dump whatever's in your head. Hit Save and it's out of your mind." style="min-height:120px"></textarea>
+      <div class="row" style="margin:10px 0 18px"><div class="spacer"></div><button class="btn" id="d_save">Save thought</button></div>`;
+    b.appendChild(box);
+    box.querySelector('#d_save').onclick=()=>{
+      const v=box.querySelector('#d_in').value.trim(); if(!v)return;
+      DATA.dumps.unshift({id:uid(),text:v,ts:Date.now()}); save(); render(); renderHome();
+    };
+    if(!DATA.dumps.length){
+      b.insertAdjacentHTML('beforeend','<div class="empty"><span class="e-emoji">💭</span>Empty mind. Nice.</div>');
+      return;
+    }
+    DATA.dumps.forEach(n=>{
+      const c=el('div','dump-note');
+      c.innerHTML=`<div class="t">${escapeHtml(n.text)}<div class="meta">${new Date(n.ts).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div><button class="x">🗑</button>`;
+      c.querySelector('.x').onclick=()=>{DATA.dumps=DATA.dumps.filter(x=>x.id!==n.id);save();render();renderHome();};
+      b.appendChild(c);
+    });
+  }
+  render();
+}
+
+/* ---------- JOURNAL ---------- */
+const MOODS=['😀','🙂','😐','😔','😡','😴','🥰','😰'];
+function openJournal(app){
+  const b=openScreen(app.name);
+  function list(){
+    b.innerHTML='';
+    const nb=el('button','btn'); nb.textContent='✍️ New entry'; nb.style.width='100%'; nb.style.marginBottom='16px';
+    nb.onclick=()=>editor(null);
+    b.appendChild(nb);
+    if(!DATA.journal.length){
+      b.insertAdjacentHTML('beforeend','<div class="empty"><span class="e-emoji">📔</span>Your journal is blank.<br>Write your first entry.</div>');
+      return;
+    }
+    DATA.journal.slice().sort((a,c)=>c.ts-a.ts).forEach(e=>{
+      const c=el('div','entry');
+      c.innerHTML=`<div class="e-date">${new Date(e.ts).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric',year:'numeric'})} ${e.mood||''}</div>
+        <div class="e-title">${escapeHtml(e.title||'Untitled')}</div>
+        <div class="e-prev">${escapeHtml((e.body||'').slice(0,140))}</div>`;
+      c.onclick=()=>editor(e);
+      b.appendChild(c);
+    });
+  }
+  function editor(entry){
+    const isNew=!entry;
+    let mood=entry?.mood||'';
+    b.innerHTML='';
+    const wrap=el('div');
+    wrap.innerHTML=`
+      <input class="field" id="j_title" placeholder="Title" value="${escapeHtml(entry?.title||'')}">
+      <div class="mood-row" id="j_mood"></div>
+      <textarea class="big" id="j_body" placeholder="Dear journal...">${escapeHtml(entry?.body||'')}</textarea>
+      <div class="row" style="margin-top:14px">
+        <button class="btn ghost" id="j_back">← Back</button>
+        ${isNew?'':'<button class="btn danger" id="j_del">Delete</button>'}
+        <div class="spacer"></div>
+        <button class="btn" id="j_save">Save</button>
+      </div>`;
+    b.appendChild(wrap);
+    const mh=wrap.querySelector('#j_mood');
+    MOODS.forEach(m=>{const s=el('button','mood'+(m===mood?' sel':''));s.textContent=m;
+      s.onclick=()=>{mood=(mood===m?'':m);mh.querySelectorAll('.mood').forEach(x=>x.classList.remove('sel'));if(mood)s.classList.add('sel');};mh.appendChild(s);});
+    wrap.querySelector('#j_back').onclick=list;
+    wrap.querySelector('#j_save').onclick=()=>{
+      const title=wrap.querySelector('#j_title').value.trim();
+      const body=wrap.querySelector('#j_body').value.trim();
+      if(!title&&!body){list();return;}
+      if(isNew){DATA.journal.push({id:uid(),title,body,mood,ts:Date.now()});}
+      else{entry.title=title;entry.body=body;entry.mood=mood;}
+      save(); toast('Saved 📔'); list();
+    };
+    if(!isNew) wrap.querySelector('#j_del').onclick=()=>confirmSheet('Delete entry?','This can\'t be undone.',()=>{DATA.journal=DATA.journal.filter(x=>x.id!==entry.id);save();list();});
+  }
+  list();
+}
+
+/* ---------- BRAIN MAP ---------- */
+function openMap(app){
+  const b=openScreen(app.name);
+  b.innerHTML=`
+    <div class="row wrap" style="margin-bottom:12px">
+      <button class="btn sm" id="m_add">+ Add node</button>
+      <button class="btn sm ghost" id="m_link">🔗 Connect mode</button>
+      <button class="btn sm ghost" id="m_clear">Clear</button>
+      <span class="muted" id="m_hint" style="font-size:12px"></span>
+    </div>
+    <div id="mapWrap"><svg id="mapSvg"></svg></div>`;
+  const wrap=b.querySelector('#mapWrap'), svg=b.querySelector('#mapSvg');
+  let linkMode=false, linkFrom=null;
+  const M=DATA.map;
+  function draw(){
+    // edges
+    svg.innerHTML='';
+    M.edges.forEach(([a,c])=>{
+      const na=M.nodes.find(n=>n.id===a),nc=M.nodes.find(n=>n.id===c); if(!na||!nc)return;
+      const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1',na.x+50);ln.setAttribute('y1',na.y+22);
+      ln.setAttribute('x2',nc.x+50);ln.setAttribute('y2',nc.y+22);
+      ln.setAttribute('stroke','rgba(255,255,255,.5)');ln.setAttribute('stroke-width','2.5');
+      svg.appendChild(ln);
+    });
+    [...wrap.querySelectorAll('.node')].forEach(n=>n.remove());
+    M.nodes.forEach(node=>{
+      const d=el('div','node'); d.textContent=node.text;
+      d.style.left=node.x+'px'; d.style.top=node.y+'px';
+      if(linkMode&&linkFrom===node.id)d.classList.add('connecting');
+      makeDraggable(d,node,()=>{save();draw();},()=>{
+        if(linkMode){
+          if(!linkFrom){linkFrom=node.id;draw();}
+          else if(linkFrom!==node.id){
+            if(!M.edges.some(([a,c])=>(a===linkFrom&&c===node.id)||(a===node.id&&c===linkFrom)))
+              M.edges.push([linkFrom,node.id]);
+            linkFrom=null;save();draw();
+          } else {linkFrom=null;draw();}
+        } else {
+          editNode(node);
+        }
+      });
+      wrap.appendChild(d);
+    });
+  }
+  function editNode(node){
+    const body=el('div');
+    body.innerHTML=`<label>Text</label><input class="field" id="n_t" value="${escapeHtml(node.text)}">`;
+    openSheet('Edit node', body, [
+      {label:'Delete',cls:'btn danger',fn:()=>{M.nodes=M.nodes.filter(n=>n.id!==node.id);M.edges=M.edges.filter(([a,c])=>a!==node.id&&c!==node.id);save();draw();}},
+      {label:'Save',cls:'btn',fn:()=>{node.text=body.querySelector('#n_t').value.trim()||'idea';save();draw();}}
+    ]);
+  }
+  b.querySelector('#m_add').onclick=()=>{
+    M.nodes.push({id:uid(),text:'New idea',x:40+Math.floor(M.nodes.length%4)*70,y:40+Math.floor(M.nodes.length/4)*70});
+    save();draw();
+  };
+  b.querySelector('#m_link').onclick=(e)=>{linkMode=!linkMode;linkFrom=null;
+    e.target.classList.toggle('ghost',!linkMode);
+    b.querySelector('#m_hint').textContent=linkMode?'Tap two nodes to connect them':'';draw();};
+  b.querySelector('#m_clear').onclick=()=>confirmSheet('Clear map?','Removes all nodes & links.',()=>{M.nodes=[];M.edges=[];save();draw();});
+  draw();
+}
+
+/* shared draggable with click-vs-drag detection */
+function makeDraggable(elm,model,onMove,onClick){
+  let sx,sy,ox,oy,moved=false,down=false;
+  const wrap=elm.parentElement;
+  const getPt=e=>e.touches?e.touches[0]:e;
+  const start=e=>{down=true;moved=false;const p=getPt(e);sx=p.clientX;sy=p.clientY;ox=model.x;oy=model.y;elm.style.cursor='grabbing';};
+  const move=e=>{
+    if(!down)return;const p=getPt(e);
+    const dx=p.clientX-sx,dy=p.clientY-sy;
+    if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
+    const r=wrap.getBoundingClientRect();
+    model.x=Math.max(0,Math.min(r.width-60,ox+dx));
+    model.y=Math.max(0,Math.min(r.height-44,oy+dy));
+    elm.style.left=model.x+'px';elm.style.top=model.y+'px';
+    if(moved&&onMove)onMoveLive();
+    e.preventDefault&&e.preventDefault();
+  };
+  let raf;function onMoveLive(){if(raf)return;raf=requestAnimationFrame(()=>{raf=null;onMove&&onMove();});}
+  const end=()=>{if(!down)return;down=false;elm.style.cursor='grab';if(!moved&&onClick)onClick();else onMove&&onMove();};
+  elm.addEventListener('mousedown',start);window.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
+  elm.addEventListener('touchstart',start,{passive:true});elm.addEventListener('touchmove',move,{passive:false});elm.addEventListener('touchend',end);
+}
+
+/* ---------- BLANK CANVAS ---------- */
+function openBlank(app){
+  const b=openScreen(app.name);
+  if(!DATA.blanks[app.id])DATA.blanks[app.id]=[];
+  const blocks=DATA.blanks[app.id];
+  b.innerHTML=`
+    <div class="row wrap" style="margin-bottom:12px">
+      <button class="btn sm" id="bl_add">+ Add note</button>
+      <span class="muted" style="font-size:12px">Drag notes anywhere. A blank space, fully yours.</span>
+    </div>
+    <div id="blankWrap"></div>`;
+  const wrap=b.querySelector('#blankWrap');
+  function draw(){
+    [...wrap.querySelectorAll('.block')].forEach(x=>x.remove());
+    blocks.forEach(bk=>{
+      const d=el('div','block');d.style.left=bk.x+'px';d.style.top=bk.y+'px';
+      const ta=el('textarea');ta.value=bk.text;ta.placeholder='Write...';
+      ta.oninput=()=>{bk.text=ta.value;save();};
+      const x=el('button','bx');x.textContent='✕';x.onclick=()=>{const i=blocks.indexOf(bk);blocks.splice(i,1);save();draw();};
+      // drag by holding the block edge (not the textarea)
+      d.appendChild(ta);d.appendChild(x);
+      makeDragRaw(d,bk,ta);
+      wrap.appendChild(d);
+    });
+  }
+  function makeDragRaw(elm,model,ta){
+    let sx,sy,ox,oy,down=false;
+    const getPt=e=>e.touches?e.touches[0]:e;
+    const start=e=>{if(e.target===ta)return;down=true;const p=getPt(e);sx=p.clientX;sy=p.clientY;ox=model.x;oy=model.y;};
+    const move=e=>{if(!down)return;const p=getPt(e);const r=wrap.getBoundingClientRect();
+      model.x=Math.max(0,Math.min(r.width-130,ox+p.clientX-sx));
+      model.y=Math.max(0,Math.min(r.height-50,oy+p.clientY-sy));
+      elm.style.left=model.x+'px';elm.style.top=model.y+'px';e.preventDefault&&e.preventDefault();};
+    const end=()=>{if(down){down=false;save();}};
+    elm.addEventListener('mousedown',start);window.addEventListener('mousemove',move);window.addEventListener('mouseup',end);
+    elm.addEventListener('touchstart',start,{passive:true});elm.addEventListener('touchmove',move,{passive:false});elm.addEventListener('touchend',end);
+  }
+  b.querySelector('#bl_add').onclick=()=>{blocks.push({id:uid(),text:'',x:20+blocks.length%5*20,y:20+blocks.length%5*20});save();draw();};
+  draw();
+}
+
+/* ---------- CUSTOM NOTES (simple rich text area) ---------- */
+function openCustom(app){
+  const b=openScreen(app.name);
+  if(DATA.custom[app.id]===undefined)DATA.custom[app.id]='';
+  b.innerHTML=`<p class="muted" style="margin-top:0">A free space — use it however you like.</p>
+    <textarea class="big" id="c_in" style="min-height:60vh"></textarea>`;
+  const ta=b.querySelector('#c_in');ta.value=DATA.custom[app.id];
+  ta.oninput=()=>{DATA.custom[app.id]=ta.value;save();};
+}
+
+/* ===================================================================
+   BOOT
+   =================================================================== */
+showAuthState();
+</script>
+</body>
+</html>
